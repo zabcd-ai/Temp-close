@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bulk Barcode Generator</title>
+
+  <style>
+    body {
+      margin: 0;
+      background: #121212;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
+
+    .app {
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 20px;
+    }
+
+    h2 {
+      text-align: center;
+    }
+
+    #prefix {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      margin-bottom: 15px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      color: white;
+      outline: none;
+    }
+
+    #editor {
+      width: 100%;
+      height: 450px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      color: #00ff9d;
+      font-size: 18px;
+      padding: 15px;
+      outline: none;
+      line-height: 1.6;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    button {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      cursor: pointer;
+      color: white;
+      font-size: 16px;
+    }
+
+    #copyBtn { background: #00b894; }
+    #qrBtn { background: #6c5ce7; }
+    #slide3 { background: #0984e3; }
+    #slide5 { background: #e17055; }
+
+    button:hover {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app">
+  <h2>Bulk Barcode Generator</h2>
+
+  <input id="prefix" placeholder="Enter Prefix (e.g. 568_TEMP_160)" />
+
+  <textarea id="editor" placeholder="Type suffixes and press Enter"></textarea>
+
+  <div class="buttons">
+    <button id="copyBtn">Copy All</button>
+    <button id="qrBtn">Generate QR Codes</button>
+  </div>
+
+  <div class="buttons">
+    <button id="slide3">Slideshow 3s</button>
+    <button id="slide5">Slideshow 5s</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+const prefixInput = document.getElementById("prefix");
+const editor = document.getElementById("editor");
+
+const copyBtn = document.getElementById("copyBtn");
+const qrBtn = document.getElementById("qrBtn");
+const slide3 = document.getElementById("slide3");
+const slide5 = document.getElementById("slide5");
+
+let prefix = "";
+let lines = [""];
+
+function render() {
+  editor.value = lines.map(l => {
+    if (l.startsWith("!")) return l.slice(1);
+    return prefix + l;
+  }).join("\n");
+}
+
+function parse() {
+  const arr = editor.value.split("\n");
+
+  lines = arr.map(l => {
+    if (l.startsWith(prefix)) return l.replace(prefix, "");
+    return l;
+  });
+}
+
+render();
+
+prefixInput.addEventListener("input", e => {
+  prefix = e.target.value;
+  render();
+});
+
+editor.addEventListener("input", () => {
+  parse();
+});
+
+editor.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    parse();
+    lines.push("");
+    render();
+
+    setTimeout(() => {
+      editor.selectionStart = editor.selectionEnd = editor.value.length;
+    }, 0);
+  }
+});
+
+copyBtn.onclick = () => {
+  navigator.clipboard.writeText(editor.value);
+  alert("Copied!");
+};
+
+function getList() {
+  return lines
+    .filter(l => l.trim() !== "")
+    .map(l => {
+      if (l.startsWith("!")) return l.slice(1);
+      return prefix + l;
+    });
+}
+
+qrBtn.onclick = () => {
+  const list = getList();
+  const win = window.open();
+
+  let html = `
+  <html>
+  <head>
+    <title>QR Codes</title>
+    <style>
+      body { background:#111; color:white; font-family:Arial; padding:20px; }
+      .item { text-align:center; margin-bottom:40px; }
+    </style>
+  </head>
+  <body>
+  <h2>QR Codes</h2>
+  `;
+
+  list.forEach((code, i) => {
+    html += `
+      <div class="item">
+        <div>${code}</div>
+        <div id="q${i}"></div>
+      </div>
+    `;
+  });
+
+  html += `
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+  <script>
+  `;
+
+  list.forEach((code, i) => {
+    html += `
+      new QRCode(document.getElementById("q${i}"), "${code}");
+    `;
+  });
+
+  html += `
+  <\/script>
+  </body>
+  </html>
+  `;
+
+  win.document.write(html);
+};
+
+function start(speed) {
+  const list = getList();
+  const win = window.open();
+
+  win.document.write(`
+  <html>
+  <head>
+    <title>Slideshow</title>
+    <style>
+      body {
+        margin:0;
+        background:black;
+        color:white;
+        display:flex;
+        justify-content:center;
+        align-items:center;
+        height:100vh;
+        flex-direction:column;
+        font-family:Arial;
+      }
+
+      #code { font-size:28px; margin-bottom:20px; }
+      #qr { background:white; padding:20px; }
+      #end { display:none; font-size:40px; color:#00ff9d; }
+    </style>
+  </head>
+  <body>
+
+    <div id="code"></div>
+    <div id="qr"></div>
+    <div id="end">✔ END OF LIST</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+
+    <script>
+      const list = ${JSON.stringify(list)};
+      let i = 0;
+
+      function show() {
+        if (i >= list.length) {
+          document.getElementById("code").style.display = "none";
+          document.getElementById("qr").style.display = "none";
+          document.getElementById("end").style.display = "block";
+          return;
+        }
+
+        document.getElementById("code").innerText = list[i];
+        document.getElementById("qr").innerHTML = "";
+        new QRCode(document.getElementById("qr"), list[i]);
+
+        i++;
+      }
+
+      show();
+      setInterval(show, ${speed});
+    <\/script>
+
+  </body>
+  </html>
+  `);
+}
+
+slide3.onclick = () => start(3000);
+slide5.onclick = () => start(5000);
+</script>
+
+</body>
+</html>
